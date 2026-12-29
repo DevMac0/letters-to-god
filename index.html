@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-title" content="Letters to God">
+<title>Letters to God</title>
+<link rel="apple-touch-icon" id="appicon" href="icon.png">
+<style>
+:root{--bg:#f6f0e7;--card:#fffdf8;--tint:#e9e1d0;--ink:#3b3226;--soft:#716349;--line:#ddd2bd;--gold:#8f6a2f;--on:#fff}
+[data-theme=midnight]{--bg:#262722;--card:#32332d;--tint:#3d3c32;--ink:#f3ead7;--soft:#c5b99e;--line:#4d4c41;--gold:#d8bd84;--on:#262722}
+[data-theme=sage]{--bg:#e6e5d9;--card:#f8f8f1;--tint:#d3d8c6;--ink:#2f3d31;--soft:#56654f;--line:#c3c9b5;--gold:#4f6b50;--on:#fff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font-family:Georgia,serif;background:var(--bg);color:var(--ink)}
+main{max-width:420px;min-height:100vh;margin:auto;padding:32px 20px}
+.v{display:none}.v.on{display:block}
+h1,h2,h3{font-weight:400;margin:0}h1{font-size:30px}h2{font-size:24px}h3{font-size:19px}
+p{margin:0;line-height:1.6}.s{color:var(--soft);font-size:14px}
+button{font:15px Georgia,serif;color:var(--ink);background:none;border:0;min-height:44px;padding:8px}
+.main{width:100%;background:var(--gold);color:var(--on);border-radius:12px;padding:14px;font-size:16px;margin-top:12px}
+.wide{width:100%}
+input,textarea,select{width:100%;min-height:46px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:16px Georgia,serif;margin-top:10px}
+textarea{height:50vh;line-height:1.6;resize:none}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.grid button{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:left;line-height:1.5}
+svg{width:24px;height:24px;fill:none;stroke:var(--gold);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+svg.logo{width:88px;height:88px;border-radius:20px;background:#8f6a2f;stroke:#fffdf8;stroke-width:34}
+.verse{background:var(--tint);border-radius:16px;padding:20px;margin:16px 0 24px}
+.themes button{flex:1;border:1px solid var(--line);border-radius:12px}
+.themes button[aria-pressed=true]{border:2px solid var(--gold)}
+.err{font-size:14px;min-height:22px;margin-top:6px}.body{white-space:pre-wrap;margin-top:6px}
+</style>
+</head>
+<body>
+<main>
+<section class="v on" id="lock" style="text-align:center;padding-top:50px">
+  <svg class="logo" viewBox="0 0 1024 1024" aria-hidden="true"><path d="M232 480V760Q232 800 272 800H752Q792 800 792 760V480L512 660Z"/><path d="M512 660V210M402 340H622"/></svg>
+  <h1 style="margin:16px 0">Letters to God</h1>
+  <p class="s" style="margin-bottom:28px"><i>"Cast your cares on the Lord"<br>(Psalm 55:22)</i></p>
+  <button class="main" id="face" style="margin-bottom:20px" hidden>Unlock with Face ID</button>
+  <p class="s" id="hint"></p>
+  <input id="pass" type="password" placeholder="Password" aria-label="Password">
+  <input id="pass2" type="password" placeholder="Repeat password" aria-label="Repeat password">
+  <div id="passerr" class="err" aria-live="polite"></div>
+  <button class="main" id="open">Open</button>
+  <button id="restore">Restore a backup</button>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+</section>
+
+<section class="v" id="home">
+  <div class="row"><div><p class="s">Your personal journal</p><h2>Letters to God</h2></div>
+    <button id="lockbtn" aria-label="Lock journal"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button></div>
+  <div class="verse"><p class="s">A moment with God</p><p style="font-size:24px;line-height:1.4;margin:10px 0">Be still, and know that I am God.</p><p class="s">Psalm 46:10</p></div>
+  <div class="row"><h3>Your journey</h3><span class="s" id="count"></span></div>
+  <div class="grid">
+    <button data-go="letters"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><br>My letters<br><span class="s">Your conversations</span></button>
+    <button data-go="prayers"><svg viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 2-5 1 2 2 2 2 2 1-3 0-5 2-8z"/></svg><br>My prayers<br><span class="s">Prayer requests</span></button>
+    <button data-go="thanks"><svg viewBox="0 0 24 24"><path d="M12 20 4.5 12.5a5 5 0 0 1 7.5-6.6 5 5 0 0 1 7.5 6.6z"/></svg><br>Gratitude<br><span class="s">Count your blessings</span></button>
+    <button data-go="bible"><svg viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"/></svg><br>Scripture<br><span class="s">Reflect on His word</span></button>
+  </div>
+  <div class="row" style="margin-top:24px"><h3>Recent letters</h3><button data-go="letters">View all</button></div>
+  <div id="recent"></div>
+  <button class="main" data-new>Write a letter to God</button>
+  <h3 style="margin:24px 0 10px">Theme</h3>
+  <div class="row themes"><button data-t="classic">Classic</button><button data-t="midnight">Midnight</button><button data-t="sage">Sage</button></div>
+  <h3 style="margin:24px 0 0">Privacy and backup</h3>
+  <button class="main" id="faceset">Turn on Face ID</button>
+  <p class="s" id="facemsg" aria-live="polite"></p>
+  <button class="main" id="backup">Save a backup file</button>
+</section>
+
+<section class="v" id="letters">
+  <div class="row"><h2>My letters</h2><button data-go="home">Home</button></div>
+  <input id="q" type="search" placeholder="Search your letters" aria-label="Search your letters">
+  <label class="s" for="day" style="display:block;margin-top:10px">Find by date</label><input id="day" type="date">
+  <button id="fav">Show favourites only</button>
+  <div id="llist"></div><button class="main" data-new>Write a letter to God</button>
+</section>
+
+<section class="v" id="write">
+  <div class="row"><h2 id="wtitle"></h2><button id="cancel">Cancel</button></div>
+  <select id="cat" aria-label="Category"><option>Conversation</option><option>Thanksgiving</option><option>Difficult day</option><option>Guidance</option></select>
+  <textarea id="text" aria-label="Your letter"></textarea>
+  <div id="texterr" class="err" aria-live="polite"></div>
+  <button class="main" id="save">Save letter</button><button class="wide" id="del">Delete letter</button>
+</section>
+
+<section class="v" id="prayers">
+  <div class="row"><h2>My prayers</h2><button data-go="home">Home</button></div>
+  <input id="pin" placeholder="What are you praying for?" aria-label="Prayer request">
+  <button class="main" id="addp">Add prayer</button><div id="plist"></div>
+</section>
+
+<section class="v" id="thanks">
+  <div class="row"><h2>Gratitude</h2><button data-go="home">Home</button></div>
+  <input id="gin" placeholder="Today I am thankful for..." aria-label="Something you are thankful for">
+  <button class="main" id="addg">Add blessing</button><div id="glist"></div>
+</section>
+
+<section class="v" id="bible">
+  <div class="row"><h2>Scripture</h2><button data-go="home">Home</button></div>
+  <p class="s">King James Version</p><div id="blist"></div>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id), all = s => document.querySelectorAll(s);
+const KEY = 'letters-to-god', THEME = 'letters-to-god-theme', FACE = 'letters-to-god-face';
+const VERSES = [
+  ['Psalm 23:1','The LORD is my shepherd; I shall not want.'],
+  ['Matthew 11:28','Come unto me, all ye that labour and are heavy laden, and I will give you rest.'],
+  ['1 Peter 5:7','Casting all your care upon him; for he careth for you.'],
+  ['Philippians 4:6','Be careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God.']
+];
+const blank = () => ({letters:[], prayers:[], thanks:[], saved:[]});
+let data = blank(), key = null, salt = null, typed = '', editing = null, favOnly = false;
+
+// App icon: drawn here unless an icon.png file has been uploaded
+function drawIcon() {
+  const c = document.createElement('canvas'); c.width = c.height = 180;
+  const x = c.getContext('2d'); x.scale(180/1024, 180/1024);
+  x.fillStyle = '#8f6a2f'; x.fillRect(0, 0, 1024, 1024);
+  x.strokeStyle = '#fffdf8'; x.lineWidth = 34; x.lineCap = x.lineJoin = 'round';
+  x.stroke(new Path2D('M232 480V760Q232 800 272 800H752Q792 800 792 760V480L512 660Z'));
+  x.stroke(new Path2D('M512 660V210M402 340H622'));
+  $('appicon').href = c.toDataURL('image/png');
+}
+fetch('icon.png', {method:'HEAD'}).then(r => { if (!r.ok) drawIcon(); }).catch(drawIcon);
+
+// Encryption
+const bytes = n => crypto.getRandomValues(new Uint8Array(n));
+const to64 = b => { let s = ''; new Uint8Array(b).forEach(x => s += String.fromCharCode(x)); return btoa(s); };
+const from64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+async function makeKey(password, saltBytes) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', hash:'SHA-256', salt:saltBytes, iterations:600000}, base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+async function store() {
+  const iv = bytes(12);
+  const box = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, new TextEncoder().encode(JSON.stringify(data)));
+  localStorage.setItem(KEY, JSON.stringify({salt:to64(salt), iv:to64(iv), box:to64(box)}));
+}
+// Saves a change, and undoes it if saving fails
+let queue = Promise.resolve();
+function commit(change) {
+  const job = queue.then(async () => {
+    const before = JSON.stringify(data);
+    try { change(); await store(); draw(); return true; }
+    catch (e) { data = JSON.parse(before); draw(); alert('This could not be saved. Copy your words somewhere safe and try again.'); return false; }
+  });
+  queue = job;
+  return job;
+}
+
+// Helpers
+const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-'); };
+const nice = s => { const [y,m,d] = s.split('-'); return new Date(y, m-1, d).toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'}); };
+const newId = () => to64(bytes(12));
+function el(tag, cls, text) { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; }
+function btn(text, fn) { const b = el('button', '', text); b.onclick = fn; return b; }
+function card(...parts) { const c = el('div', 'card', ''); c.append(...parts); return c; }
+function fill(id, items, empty, make) { $(id).replaceChildren(...(items.length ? items.map(make) : [card(el('p','s',empty))])); }
+function go(id) { all('.v').forEach(v => v.classList.toggle('on', v.id === id)); draw(); scrollTo(0,0); }
+function theme(t) { document.documentElement.dataset.theme = t; all('[data-t]').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); }
+
+// Screens
+function letterCard(l) {
+  const r = el('div', 'row', '');
+  r.append(btn('Open', () => edit(l)), btn(l.fav ? 'Remove favourite' : 'Add to favourites', () => commit(() => { const x = data.letters.find(y => y.id === l.id); x.fav = !x.fav; })));
+  return card(el('p','s', nice(l.date)+' · '+l.cat), el('p','body', l.text.length > 110 ? l.text.slice(0,110)+'...' : l.text), r);
+}
+function draw() {
+  const n = data.letters.length, q = $('q').value.trim().toLowerCase(), d = $('day').value;
+  $('count').textContent = n + (n === 1 ? ' letter' : ' letters');
+  $('fav').textContent = favOnly ? 'Show all letters' : 'Show favourites only';
+  fill('recent', data.letters.slice(0,2), 'Your letters will appear here.', letterCard);
+  fill('llist', data.letters.filter(l => (!q || (l.text+' '+l.cat).toLowerCase().includes(q)) && (!d || l.date === d) && (!favOnly || l.fav)), n ? 'No letters match.' : 'Your letters will appear here.', letterCard);
+  fill('plist', data.prayers, 'Your prayer requests will appear here.', p => card(el('p','',p.text), el('p','s', p.done ? 'Answered '+nice(p.done) : 'Praying since '+nice(p.date)),
+    btn(p.done ? 'Mark as still praying' : 'Mark as answered', () => commit(() => { const x = data.prayers.find(y => y.id === p.id); x.done = x.done ? null : today(); }))));
+  fill('glist', data.thanks, 'Your blessings will appear here.', g => card(el('p','',g.text), el('p','s',nice(g.date))));
+  fill('blist', VERSES, '', ([ref, text]) => { const has = data.saved.includes(ref); return card(el('p','',text), el('p','s', ref+(has ? ' · Saved' : '')),
+    btn(has ? 'Remove from saved' : 'Save verse', () => commit(() => { data.saved = has ? data.saved.filter(r => r !== ref) : [...data.saved, ref]; }))); });
+}
+function edit(l) {
+  editing = l ? l.id : null;
+  $('wtitle').textContent = l ? 'Your letter' : 'New letter';
+  $('text').value = l ? l.text : 'Dear God,\n';
+  $('cat').value = l ? l.cat : 'Conversation';
+  $('del').hidden = !l; $('texterr').textContent = '';
+  go('write');
+}
+function lockScreen() {
+  key = null; salt = null; typed = ''; data = blank(); editing = null;
+  ['pass','pass2','text','q','day','pin','gin'].forEach(i => $(i).value = '');
+  const exists = !!localStorage.getItem(KEY);
+  $('pass2').hidden = exists; $('passerr').textContent = ''; $('facemsg').textContent = '';
+  $('hint').textContent = exists ? 'Enter your password' : 'Choose a password of at least 8 characters. It cannot be recovered if you forget it.';
+  faceState(); go('lock');
+}
+
+// Password
+async function openJournal() {
+  const p = $('pass').value, raw = localStorage.getItem(KEY), say = t => $('passerr').textContent = t;
+  if (!window.crypto || !crypto.subtle) return say('Encryption is unavailable here. Open this page from an https:// address.');
+  if (!raw && p.length < 8) return say('Use at least 8 characters.');
+  if (!raw && p !== $('pass2').value) return say('The passwords do not match.');
+  $('open').disabled = true; say('Opening...');
+  try {
+    if (raw) {
+      const f = JSON.parse(raw), s = from64(f.salt), k = await makeKey(p, s);
+      const plain = await crypto.subtle.decrypt({name:'AES-GCM', iv:from64(f.iv)}, k, from64(f.box));
+      data = JSON.parse(new TextDecoder().decode(plain)); key = k; salt = s;
+    } else {
+      salt = bytes(16); key = await makeKey(p, salt); data = blank(); await store();
+    }
+    typed = p; $('pass').value = $('pass2').value = ''; say(''); faceState(); go('home');
+  } catch (e) { say(raw ? 'That password is not right. Try again.' : 'Your journal could not be created in this browser.'); }
+  $('open').disabled = false;
+}
+
+// Face ID
+function faceState() {
+  const f = read(FACE), j = read(KEY), on = !!(f && j && f.journal === j.salt);
+  $('face').hidden = !on;
+  $('faceset').textContent = on ? 'Turn off Face ID' : 'Turn on Face ID';
+  return on;
+}
+const faceKey = secret => crypto.subtle.importKey('raw', secret, 'AES-GCM', false, ['encrypt','decrypt']);
+async function askFace(id, faceSalt) {
+  const c = await navigator.credentials.get({publicKey:{
+    challenge:bytes(32), userVerification:'required', allowCredentials:[{type:'public-key', id}],
+    extensions:{prf:{eval:{first:faceSalt}}}
+  }});
+  return c.getClientExtensionResults().prf?.results?.first;
+}
+$('faceset').onclick = async () => {
+  const say = t => $('facemsg').textContent = t;
+  say('');
+  if (faceState()) {
+    localStorage.removeItem(FACE); faceState();
+    return say('Face ID is off. You can also delete the passkey in the Passwords app.');
+  }
+  if (!window.PublicKeyCredential) return say('Face ID is not available in this browser.');
+  $('faceset').disabled = true;
+  try {
+    const faceSalt = bytes(32);
+    const c = await navigator.credentials.create({publicKey:{
+      challenge:bytes(32), rp:{name:'Letters to God'},
+      user:{id:bytes(16), name:'My journal', displayName:'My journal'},
+      pubKeyCredParams:[{type:'public-key', alg:-7},{type:'public-key', alg:-257}],
+      authenticatorSelection:{authenticatorAttachment:'platform', residentKey:'required', userVerification:'required'},
+      extensions:{prf:{eval:{first:faceSalt}}}
+    }});
+    const secret = c.getClientExtensionResults().prf?.results?.first || await askFace(c.rawId, faceSalt);
+    if (!secret) throw new Error('unsupported');
+    const iv = bytes(12);
+    const box = await crypto.subtle.encrypt({name:'AES-GCM', iv}, await faceKey(secret), new TextEncoder().encode(typed));
+    localStorage.setItem(FACE, JSON.stringify({journal:read(KEY).salt, id:to64(c.rawId), salt:to64(faceSalt), iv:to64(iv), box:to64(box)}));
+    say('Face ID is on. Lock the journal to try it.');
+  } catch (e) {
+    say(e.message === 'unsupported' ? 'This device cannot use Face ID here. Keep using your password.' : 'Face ID was not turned on. Please try again.');
+  }
+  $('faceset').disabled = false; faceState();
+};
+$('face').onclick = async () => {
+  $('face').disabled = true;
+  try {
+    const f = read(FACE), secret = await askFace(from64(f.id), from64(f.salt));
+    const plain = await crypto.subtle.decrypt({name:'AES-GCM', iv:from64(f.iv)}, await faceKey(secret), from64(f.box));
+    $('pass').value = new TextDecoder().decode(plain);
+    await openJournal();
+  } catch (e) { $('passerr').textContent = 'Face ID did not work. Use your password.'; }
+  $('face').disabled = false;
+};
+
+// Buttons
+$('open').onclick = openJournal;
+$('lockbtn').onclick = async () => { await queue; lockScreen(); };
+$('save').onclick = async () => {
+  const text = $('text').value.trim(), cat = $('cat').value;
+  if (!text || text === 'Dear God,') { $('texterr').textContent = 'Write something first.'; return; }
+  $('save').disabled = true;
+  const ok = await commit(() => {
+    if (editing) Object.assign(data.letters.find(l => l.id === editing), {text, cat});
+    else data.letters.unshift({id:newId(), text, cat, date:today(), fav:false});
+  });
+  $('save').disabled = false;
+  if (ok) go('letters');
+};
+$('cancel').onclick = () => { if (confirm('Leave without saving changes?')) go('letters'); };
+$('del').onclick = async () => { if (confirm('Delete this letter forever?') && await commit(() => { data.letters = data.letters.filter(l => l.id !== editing); })) go('letters'); };
+async function add(input, list) {
+  const text = $(input).value.trim();
+  if (!text) return $(input).focus();
+  if (await commit(() => data[list].unshift({id:newId(), text, date:today(), done:null}))) $(input).value = '';
+}
+$('addp').onclick = () => add('pin', 'prayers');
+$('addg').onclick = () => add('gin', 'thanks');
+$('q').oninput = $('day').onchange = draw;
+$('fav').onclick = () => { favOnly = !favOnly; draw(); };
+all('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+all('[data-new]').forEach(b => b.onclick = () => edit(null));
+all('[data-t]').forEach(b => b.onclick = () => { theme(b.dataset.t); localStorage.setItem(THEME, b.dataset.t); });
+
+// Encrypted backup
+$('backup').onclick = async () => {
+  await queue;
+  const url = URL.createObjectURL(new Blob([localStorage.getItem(KEY)], {type:'application/json'})), a = document.createElement('a');
+  a.href = url; a.download = 'letters-to-god-'+today()+'.json'; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+};
+$('restore').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0]; if (!f) return;
+  try {
+    const text = await f.text(), b = JSON.parse(text);
+    if (![b.salt, b.iv, b.box].every(x => typeof x === 'string' && x)) throw 0;
+    [b.salt, b.iv, b.box].forEach(from64);
+    if (!localStorage.getItem(KEY) || confirm('Replace the journal on this device with the backup?')) { localStorage.setItem(KEY, text); lockScreen(); }
+  } catch (e) { $('passerr').textContent = 'That backup could not be restored.'; }
+  $('file').value = '';
+};
+
+theme(localStorage.getItem(THEME) || 'classic');
+lockScreen();
+
+// Offline use
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
