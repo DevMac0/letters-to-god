@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="apple-mobile-web-app-title" content="Letters to God">
 <title>Letters to God</title>
 <link rel="apple-touch-icon" id="appicon" href="icon.png">
@@ -10,8 +10,10 @@
 :root{--bg:#f6f0e7;--card:#fffdf8;--tint:#e9e1d0;--ink:#3b3226;--soft:#716349;--line:#ddd2bd;--gold:#8f6a2f;--on:#fff}
 [data-theme=midnight]{--bg:#262722;--card:#32332d;--tint:#3d3c32;--ink:#f3ead7;--soft:#c5b99e;--line:#4d4c41;--gold:#d8bd84;--on:#262722}
 [data-theme=sage]{--bg:#e6e5d9;--card:#f8f8f1;--tint:#d3d8c6;--ink:#2f3d31;--soft:#56654f;--line:#c3c9b5;--gold:#4f6b50;--on:#fff}
-*{box-sizing:border-box}
+*{box-sizing:border-box;touch-action:pan-x pan-y}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 [hidden]{display:none!important}
+.away main{visibility:hidden}
 body{margin:0;font-family:Georgia,serif;background:var(--bg);color:var(--ink)}
 main{max-width:420px;min-height:100vh;margin:auto;padding:32px 20px}
 .v{display:none}.v.on{display:block}
@@ -35,6 +37,7 @@ svg.logo{width:88px;height:88px;border-radius:20px;background:#8f6a2f;stroke:#ff
 .err{font-size:14px;min-height:22px;margin-top:6px}.body{white-space:pre-wrap;margin-top:6px}
 .how{font-style:italic;margin-top:8px;white-space:pre-wrap}
 .pic{display:block;width:100%;border-radius:12px;margin-top:10px}
+.vs{font-size:18px;line-height:1.7;margin-top:10px}.vs b{color:var(--gold);font-size:12px;font-weight:400;margin-right:6px;vertical-align:4px}
 .thumb{display:block;width:100%;height:160px;object-fit:cover;border-radius:10px;margin-top:8px}
 </style>
 </head>
@@ -123,13 +126,20 @@ svg.logo{width:88px;height:88px;border-radius:20px;background:#8f6a2f;stroke:#ff
 
 <section class="v" id="bible">
   <div class="row"><h2>Scripture</h2><button data-go="home">Home</button></div>
-  <p class="s">King James Version</p><div id="blist"></div>
+  <p class="s">King James Version</p><button class="main" data-go="reader">Read the whole Bible</button><div id="blist"></div>
+</section>
+
+<section class="v" id="reader">
+  <div class="row"><h2>Bible</h2><button data-go="bible">Back</button></div>
+  <div class="row"><select id="book" aria-label="Book" style="flex:2;min-width:0"></select><select id="chap" aria-label="Chapter" style="flex:1;min-width:0"></select></div>
+  <div class="card" id="page" aria-live="polite"></div>
+  <div class="row" style="margin-top:12px"><button id="prevc">Previous</button><button id="nextc">Next</button></div>
 </section>
 </main>
 
 <script>
 const $ = id => document.getElementById(id), all = s => document.querySelectorAll(s);
-const KEY = 'letters-to-god', THEME = 'letters-to-god-theme', FACE = 'letters-to-god-face';
+const KEY = 'letters-to-god', THEME = 'letters-to-god-theme', FACE = 'letters-to-god-face', DRAFT = 'letters-to-god-draft', PLACE = 'letters-to-god-place';
 const MOODS = ['Grateful','Hopeful','Peaceful','Joyful','Anxious','Sad','Struggling'];
 const VERSES = [
   ['Psalm 46:10','Be still, and know that I am God.'],
@@ -159,7 +169,7 @@ const VERSES = [
   ['Psalm 30:5','Weeping may endure for a night, but joy cometh in the morning.']
 ];
 const blank = () => ({letters:[], prayers:[], thanks:[], saved:[]});
-let data = blank(), journal = null, key = null, salt = null, typed = '', editing = null, photo = '', favOnly = false;
+let data = blank(), journal = null, key = null, salt = null, typed = '', editing = null, photo = '', favOnly = false, fresh = '', opened = '', outside = 0;
 
 // Mood menus
 $('mood').append(new Option('No mood', ''), ...MOODS.map(m => new Option(m, m)));
@@ -190,14 +200,14 @@ const db = () => new Promise((ok, no) => {
   r.onupgradeneeded = () => r.result.createObjectStore('box');
   r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
 });
-async function dbGet() {
+async function dbGet(name = KEY) {
   const d = await db();
-  try { return await new Promise((ok, no) => { const r = d.transaction('box').objectStore('box').get(KEY); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
+  try { return await new Promise((ok, no) => { const r = d.transaction('box').objectStore('box').get(name); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
   finally { d.close(); }
 }
-async function dbSet(value) {
+async function dbSet(value, name = KEY) {
   const d = await db();
-  try { await new Promise((ok, no) => { const t = d.transaction('box', 'readwrite'); t.objectStore('box').put(value, KEY); t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error); }); }
+  try { await new Promise((ok, no) => { const t = d.transaction('box', 'readwrite'); const b = t.objectStore('box'); value ? b.put(value, name) : b.delete(name); t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error); }); }
   finally { d.close(); }
 }
 async function keep(value) {
@@ -231,15 +241,79 @@ function commit(change) {
   return job;
 }
 
+// Unsaved words: kept while you write, encrypted with your password like everything else
+let draftJob = Promise.resolve(), draftTimer = 0;
+const page = () => JSON.stringify([$('text').value, $('cat').value, $('mood').value, photo]);
+function keepDraft() {
+  clearTimeout(draftTimer);
+  if (!key) return draftJob;
+  const pin = $('pin').value, gin = $('gin').value, k = key, s = to64(salt);
+  const letter = $('write').classList.contains('on') && page() !== opened ? {id:editing, fresh, text:$('text').value, cat:$('cat').value, mood:$('mood').value, photo} : null;
+  const plain = letter || pin.trim() || gin.trim() ? JSON.stringify({letter, pin, gin}) : '';
+  return draftJob = draftJob.then(async () => {
+    if (!plain) return dbSet(null, DRAFT);
+    const iv = bytes(12), box = await crypto.subtle.encrypt({name:'AES-GCM', iv}, k, new TextEncoder().encode(plain));
+    await dbSet({salt:s, iv:to64(iv), box:to64(box)}, DRAFT);
+  }).catch(() => { if (letter) $('texterr').textContent = 'Your unsaved words could not be kept. Save the letter before you leave.'; });
+}
+const draftSoon = () => { clearTimeout(draftTimer); draftTimer = setTimeout(keepDraft, 300); };
+// After opening the journal: back to the words that were not saved yet
+async function openDraft() {
+  let d = null;
+  try {
+    const r = await dbGet(DRAFT);
+    if (r && r.salt === journal.salt) d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:from64(r.iv)}, key, from64(r.box))));
+  } catch (e) {}
+  if (!d) return go('home');
+  $('pin').value = d.pin || ''; $('gin').value = d.gin || '';
+  const l = d.letter;
+  if (!l || !l.id && data.letters.some(x => x.id === l.fresh)) return go($('pin').value ? 'prayers' : $('gin').value ? 'thanks' : 'home');
+  edit(data.letters.find(x => x.id === l.id));
+  if (!editing) fresh = l.fresh || fresh;
+  $('text').value = l.text; $('cat').value = l.cat; $('mood').value = l.mood; showPhoto(l.photo);
+  $('texterr').textContent = 'Your unsaved letter is still here.';
+}
+
 // Helpers
 const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-'); };
 const nice = s => { const [y,m,d] = s.split('-'); return new Date(y, m-1, d).toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'}); };
 const newId = () => to64(bytes(12));
+// The whole Bible: loaded once, then kept on this device so it also works offline
+let bible = null, bibleJob = null;
+function getBible() {
+  return bibleJob = bibleJob || (async () => {
+    const box = await caches.open('letters-to-god-bible-1').catch(() => null);
+    let r = box && await box.match('bible.json');
+    if (!r) { r = await fetch('bible.json'); if (!r.ok) throw new Error('bible'); if (box) await box.put('bible.json', r.clone()).catch(() => {}); }
+    bible = await r.json();
+    const part = (label, books, from) => { const g = document.createElement('optgroup'); g.label = label; g.append(...books.map(([name], i) => new Option(name, from + i))); return g; };
+    $('book').replaceChildren(part('Old Testament', bible.slice(0, 39), 0), part('New Testament', bible.slice(39), 39));
+  })().catch(e => { bibleJob = null; throw e; });
+}
+async function showChapter(b, c) {
+  if (!bible) {
+    $('page').replaceChildren(el('p', 's', 'Loading the Bible...'));
+    try { await getBible(); } catch (e) { return $('page').replaceChildren(el('p', 's', 'The Bible needs the internet the first time. Connect and open it again.')); }
+  }
+  if (b === undefined) [b, c] = (read(PLACE) || [0, 0]);
+  if (!bible[b]) b = 0; if (!bible[b][1][c]) c = 0;
+  const [name, chapters] = bible[b];
+  $('book').value = b; $('chap').replaceChildren(...chapters.map((x, i) => new Option(i + 1, i))); $('chap').value = c;
+  $('page').replaceChildren(el('h3', '', (name === 'Psalms' ? 'Psalm' : name) + ' ' + (c + 1)), ...chapters[c].map((t, i) => { const p = el('p', 'vs', ''); p.append(el('b', '', i + 1), t); return p; }));
+  $('prevc').disabled = !b && !c; $('nextc').disabled = b === 65 && c === chapters.length - 1;
+  localStorage.setItem(PLACE, JSON.stringify([b, c]));
+}
+function turn(by) {
+  let [b, c] = read(PLACE) || [0, 0]; c += by;
+  if (c < 0) { b--; c = bible[b][1].length - 1; } else if (c >= bible[b][1].length) { b++; c = 0; }
+  showChapter(b, c); scrollTo(0, 0);
+}
+
 function el(tag, cls, text) { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; }
 function btn(text, fn) { const b = el('button', '', text); b.onclick = fn; return b; }
 function card(...parts) { const c = el('div', 'card', ''); c.append(...parts); return c; }
 function fill(id, items, empty, make) { $(id).replaceChildren(...(items.length ? items.map(make) : [card(el('p','s',empty))])); }
-function go(id) { all('.v').forEach(v => v.classList.toggle('on', v.id === id)); draw(); scrollTo(0,0); }
+function go(id) { all('.v').forEach(v => v.classList.toggle('on', v.id === id)); draw(); if (id === 'reader') showChapter(); scrollTo(0,0); }
 function theme(t) { document.documentElement.dataset.theme = t; all('[data-t]').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); }
 
 // Photos: made smaller before saving
@@ -265,14 +339,16 @@ function shrink(file) {
     im.src = url;
   });
 }
-$('addphoto').onclick = () => $('photofile').click();
-$('delphoto').onclick = () => showPhoto('');
+$('addphoto').onclick = () => { outside = Date.now(); $('photofile').click(); };
+$('photofile').addEventListener('cancel', () => { outside = 0; });
+$('delphoto').onclick = () => { showPhoto(''); draftSoon(); };
 $('photofile').onchange = async () => {
+  outside = 0;
   const f = $('photofile').files[0]; if (!f) return;
   $('save').disabled = $('cancel').disabled = true; $('texterr').textContent = 'Adding photo...';
-  try { showPhoto(await shrink(f)); $('texterr').textContent = ''; }
+  try { const p = await shrink(f); if (!key) return; showPhoto(p); $('texterr').textContent = ''; draftSoon(); }
   catch (e) { $('texterr').textContent = 'That photo could not be added. Try another one.'; }
-  $('save').disabled = $('cancel').disabled = false; $('photofile').value = '';
+  finally { $('save').disabled = $('cancel').disabled = false; $('photofile').value = ''; }
 };
 
 // Screens
@@ -308,13 +384,13 @@ function draw() {
     btn(has ? 'Remove from saved' : 'Save verse', () => commit(() => { data.saved = has ? data.saved.filter(r => r !== ref) : [...data.saved, ref]; }))); });
 }
 function edit(l) {
-  editing = l ? l.id : null;
+  editing = l ? l.id : null; fresh = newId();
   $('wtitle').textContent = l ? 'Your letter' : 'New letter';
   $('text').value = l ? l.text : 'Dear God,\n';
   $('cat').value = l ? l.cat : 'Conversation';
   $('mood').value = l ? (l.mood || '') : '';
   showPhoto(l ? l.photo : '');
-  $('del').hidden = !l; $('texterr').textContent = '';
+  $('del').hidden = !l; $('texterr').textContent = ''; opened = page();
   go('write');
 }
 function lockScreen() {
@@ -340,7 +416,7 @@ async function openJournal() {
     } else {
       salt = bytes(16); key = await makeKey(p, salt); data = blank(); await store();
     }
-    typed = p; $('pass').value = $('pass2').value = ''; say(''); faceState(); go('home');
+    typed = p; $('pass').value = $('pass2').value = ''; say(''); faceState(); await openDraft(); getBible().catch(() => {});
   } catch (e) { say(old ? 'That password is not right. Try again.' : 'Your journal could not be created in this browser.'); }
   $('open').disabled = false;
 }
@@ -368,7 +444,7 @@ $('faceset').onclick = async () => {
     return say('Face ID is off. You can also delete the passkey in the Passwords app.');
   }
   if (!window.PublicKeyCredential) return say('Face ID is not available in this browser.');
-  $('faceset').disabled = true;
+  $('faceset').disabled = true; outside = Date.now();
   try {
     const faceSalt = bytes(32);
     const c = await navigator.credentials.create({publicKey:{
@@ -387,7 +463,7 @@ $('faceset').onclick = async () => {
   } catch (e) {
     say(e.message === 'unsupported' ? 'This device cannot use Face ID here. Keep using your password.' : 'Face ID was not turned on. Please try again.');
   }
-  $('faceset').disabled = false; faceState();
+  $('faceset').disabled = false; outside = 0; faceState();
 };
 $('face').onclick = async () => {
   $('face').disabled = true;
@@ -400,29 +476,51 @@ $('face').onclick = async () => {
   $('face').disabled = false;
 };
 
+// No zooming
+['touchstart','touchmove'].forEach(k => document.addEventListener(k, e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, {passive:false, capture:true}));
+['gesturestart','gesturechange','gestureend','dblclick'].forEach(k => document.addEventListener(k, e => e.preventDefault(), {passive:false}));
+
 // Buttons
 $('open').onclick = openJournal;
-$('lockbtn').onclick = async () => { await queue; lockScreen(); };
+$('lockbtn').onclick = async () => { await queue; await keepDraft(); lockScreen(); };
+// Leaving the app locks the journal. The page is covered first, and unsaved words are kept
+async function leave() {
+  if (!key) return;
+  keepDraft();
+  if (outside) return; // you are only choosing a photo or using Face ID
+  const root = document.documentElement.classList;
+  root.add('away');
+  try { await queue; await keepDraft(); lockScreen(); } finally { root.remove('away'); }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return void leave();
+  if (outside && Date.now() - outside > 120000) { outside = 0; leave(); }
+});
+addEventListener('pagehide', leave);
+['text','cat','mood','pin','gin'].forEach(i => $(i).addEventListener('input', draftSoon));
 $('save').onclick = async () => {
   const text = $('text').value.trim(), cat = $('cat').value, mood = $('mood').value, pic = photo, id = editing;
   if ((!text || text === 'Dear God,') && !pic) { $('texterr').textContent = 'Write something first.'; return; }
   $('save').disabled = true;
   const ok = await commit(() => {
     if (id) Object.assign(data.letters.find(l => l.id === id), {text, cat, mood, photo:pic});
-    else data.letters.unshift({id:newId(), text, cat, mood, photo:pic, date:today(), fav:false});
+    else data.letters.unshift({id:fresh, text, cat, mood, photo:pic, date:today(), fav:false});
   });
   $('save').disabled = false;
-  if (ok) go('letters');
+  if (ok && key) { go('letters'); keepDraft(); }
 };
-$('cancel').onclick = () => { if (confirm('Leave without saving changes?')) go('letters'); };
-$('del').onclick = async () => { if (confirm('Delete this letter forever?') && await commit(() => { data.letters = data.letters.filter(l => l.id !== editing); })) go('letters'); };
+$('cancel').onclick = () => { if (confirm('Leave without saving changes?')) { go('letters'); keepDraft(); } };
+$('del').onclick = async () => { if (confirm('Delete this letter forever?') && await commit(() => { data.letters = data.letters.filter(l => l.id !== editing); }) && key) { go('letters'); keepDraft(); } };
 async function add(input, list) {
   const text = $(input).value.trim();
   if (!text) return $(input).focus();
-  if (await commit(() => data[list].unshift({id:newId(), text, date:today(), done:null}))) $(input).value = '';
+  if (await commit(() => data[list].unshift({id:newId(), text, date:today(), done:null}))) { $(input).value = ''; keepDraft(); }
 }
 $('addp').onclick = () => add('pin', 'prayers');
 $('addg').onclick = () => add('gin', 'thanks');
+$('book').onchange = () => { showChapter(+$('book').value, 0); };
+$('chap').onchange = () => { showChapter(+$('book').value, +$('chap').value); };
+$('prevc').onclick = () => turn(-1); $('nextc').onclick = () => turn(1);
 $('q').oninput = $('day').onchange = $('moodf').onchange = draw;
 $('fav').onclick = () => { favOnly = !favOnly; draw(); };
 all('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
